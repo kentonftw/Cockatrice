@@ -1163,6 +1163,7 @@ void TabGame::onPhaseEntered(int phase)
     }
 
     // Draw on reaching the draw step, or on skipping past it to a later step.
+    // Going back to an earlier step later in the turn does not draw again.
     if (phase >= DrawPhase && !autoDrawDoneThisTurn) {
         autoDrawDoneThisTurn = true;
         if (settings.getAutoDrawOnTurnStart()) {
