@@ -15,9 +15,11 @@
 #include <QLoggingCategory>
 #include <QMap>
 #include <QPair>
+#include <QPointer>
 #include <QSize>
 #include <QString>
 #include <QStringList>
+#include <functional>
 #include <qtmetamacros.h>
 // IWYU pragma: keep
 // ServerInfo_User appears by value and inside QList in slot signatures, so the
@@ -55,6 +57,7 @@ class QLabel;
 class QPushButton;
 class QMenu;
 class PhasesToolbar;
+class DlgCleanupDiscard;
 class PlayerListWidget;
 class AbstractCardItem;
 class QVBoxLayout;
@@ -95,6 +98,24 @@ private:
     bool autoStepsArmed = false;
     bool autoUntapDoneThisTurn = false;
     bool autoDrawDoneThisTurn = false;
+    //! The cleanup discard prompt already ran (or was not needed) this turn.
+    bool cleanupDiscardHandledThisTurn = false;
+    QPointer<DlgCleanupDiscard> cleanupDiscardDialog;
+    //! Runs after the open cleanup dialog closes, e.g. the pending next turn.
+    std::function<void()> afterCleanupDiscard;
+
+    /** @brief The active player, if this client controls them; else nullptr. */
+    PlayerLogic *activeLocalPlayer() const;
+    /**
+     * @brief If the active local player is over their maximum hand size, ask
+     * which cards to discard, then call @p then. Calls @p then directly when
+     * there is nothing to do.
+     */
+    void runCleanupDiscard(std::function<void()> then);
+    /** @brief Zero the W/U/B/R/G/X counters of every player this client controls. */
+    void emptyLocalManaPools();
+    /** @brief Zero the storm counter of every player this client controls. */
+    void resetLocalStormCounters();
     GameScene *scene;
     GameView *gameView;
     QMap<int, TabbedDeckViewContainer *> deckViewContainers;
@@ -145,6 +166,8 @@ private:
     void setActivePhase(int phase);
     void onTurnStarted(int activePlayerId);
     void onPhaseEntered(int phase);
+    /** @brief Every "next turn" trigger goes through here so cleanup runs first. */
+    void requestNextTurn();
     bool canSetTurnOrder() const;
     void createMenuItems();
     void createReplayMenuItems();

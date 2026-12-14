@@ -18,6 +18,7 @@
 #include "../game_graphics/player/player_list_widget.h"
 #include "../interface/card_picture_loader/card_picture_loader.h"
 #include "../interface/widgets/cards/card_info_frame_widget.h"
+#include "../interface/widgets/dialogs/dlg_cleanup_discard.h"
 #include "../interface/widgets/dialogs/dlg_create_game.h"
 #include "../interface/widgets/dialogs/dlg_invite_to_game.h"
 #include "../interface/widgets/dialogs/dlg_turn_order.h"
@@ -69,6 +70,7 @@
 #include <algorithm>
 #include <libcockatrice/card/database/card_database_manager.h>
 #include <libcockatrice/game/abstract_game.h>
+#include <libcockatrice/game/board/counter_state.h>
 #include <libcockatrice/game/game.h>
 #include <libcockatrice/game/game_event_handler.h>
 #include <libcockatrice/game/game_meta_info.h>
@@ -77,7 +79,10 @@
 #include <libcockatrice/game/player/player_logic.h>
 #include <libcockatrice/game/player/player_manager.h>
 #include <libcockatrice/game/replay.h>
+#include <libcockatrice/game/zones/hand_zone_logic.h>
 #include <libcockatrice/network/client/abstract/abstract_client.h>
+#include <libcockatrice/protocol/pb/command_move_card.pb.h>
+#include <libcockatrice/protocol/pb/command_set_counter.pb.h>
 #include <libcockatrice/protocol/pb/serverinfo_player.pb.h>
 #include <libcockatrice/protocol/pb/serverinfo_user.pb.h>
 #include <libcockatrice/settings/chat_settings.h>
@@ -86,6 +91,7 @@
 #include <libcockatrice/settings/layouts_settings.h>
 #include <libcockatrice/utility/qt_utils.h>
 #include <libcockatrice/utility/string_limits.h>
+#include <libcockatrice/utility/zone_names.h>
 #include <qnamespace.h>
 #include <qobjectdefs.h>
 #include <utility>
@@ -1128,6 +1134,11 @@ void TabGame::onTurnStarted(int activePlayerId)
     autoStepsArmed = true;
     autoUntapDoneThisTurn = false;
     autoDrawDoneThisTurn = false;
+    cleanupDiscardHandledThisTurn = false;
+
+    if (SettingsCache::instance().userInterface().getResetStormEachTurn()) {
+        resetLocalStormCounters();
+    }
 }
 
 void TabGame::onPhaseEntered(int phase)
@@ -1143,6 +1154,11 @@ void TabGame::onPhaseEntered(int phase)
     }
     if (!game->getGameMetaInfo()->started()) {
         return;
+    }
+
+    // Mana empties at the end of every step, for every player (rule 500.4).
+    if (SettingsCache::instance().userInterface().getEmptyManaPoolsBetweenSteps()) {
+        emptyLocalManaPools();
     }
 
     const int activePlayerId = game->getGameState()->getActivePlayer();
@@ -1175,6 +1191,124 @@ void TabGame::onPhaseEntered(int phase)
             const bool skip = isFirstTurnOfGame && twoPlayerGame && settings.getSkipFirstDrawInTwoPlayer();
             if (!skip) {
                 handler->handleDrawCard();
+            }
+        }
+    }
+
+    if (phase == CleanupPhase) {
+        // Open the dialog after this event finishes processing, not inside it.
+        QTimer::singleShot(0, this, [this] { runCleanupDiscard(nullptr); });
+    }
+}
+
+void TabGame::requestNextTurn()
+{
+    runCleanupDiscard([this] { game->getGameEventHandler()->handleNextTurn(); });
+}
+
+PlayerLogic *TabGame::activeLocalPlayer() const
+{
+    PlayerLogic *player = game->getPlayerManager()->getPlayer(game->getGameState()->getActivePlayer());
+    if (!player || !player->getPlayerInfo().isLocal) {
+        return nullptr;
+    }
+    return player;
+}
+
+void TabGame::runCleanupDiscard(std::function<void()> then)
+{
+    // A dialog is already up: run the new follow-up when it closes.
+    if (cleanupDiscardDialog) {
+        if (then) {
+            afterCleanupDiscard = std::move(then);
+        }
+        cleanupDiscardDialog->raise();
+        cleanupDiscardDialog->activateWindow();
+        return;
+    }
+
+    auto &settings = SettingsCache::instance().userInterface();
+    const int maxHandSize = settings.getMaxHandSize();
+    PlayerLogic *player = activeLocalPlayer();
+    HandZoneLogic *hand = player ? player->getHandZone() : nullptr;
+
+    const bool needed = autoStepsArmed && !cleanupDiscardHandledThisTurn && settings.getCleanupDiscardPrompt() &&
+                        maxHandSize > 0 && game->getGameMetaInfo()->started() && hand &&
+                        hand->getCards().size() > maxHandSize;
+    if (!needed) {
+        if (then) {
+            then();
+        }
+        return;
+    }
+    cleanupDiscardHandledThisTurn = true;
+
+    QList<QPair<int, QString>> handCards;
+    for (CardState *card : hand->getCards()) {
+        handCards.append({card->getId(), card->getName()});
+    }
+    const int discardCount = static_cast<int>(hand->getCards().size()) - maxHandSize;
+    const int playerId = player->getPlayerInfo().id;
+
+    afterCleanupDiscard = std::move(then);
+    cleanupDiscardDialog = new DlgCleanupDiscard(handCards, discardCount, this);
+    cleanupDiscardDialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(cleanupDiscardDialog, &QDialog::finished, this, [this, playerId](int result) {
+        if (result == QDialog::Accepted && cleanupDiscardDialog) {
+            const QList<int> ids = cleanupDiscardDialog->getSelectedCardIds();
+            if (!ids.isEmpty()) {
+                Command_MoveCard cmd;
+                cmd.set_start_player_id(playerId);
+                cmd.set_start_zone(ZoneNames::HAND);
+                cmd.set_target_player_id(playerId);
+                cmd.set_target_zone(ZoneNames::GRAVE);
+                cmd.set_x(0);
+                cmd.set_y(0);
+                for (int id : ids) {
+                    cmd.mutable_cards_to_move()->add_card()->set_card_id(id);
+                }
+                game->getGameEventHandler()->sendGameCommand(cmd, playerId);
+            }
+        }
+        auto next = std::move(afterCleanupDiscard);
+        afterCleanupDiscard = nullptr;
+        if (next) {
+            next();
+        }
+    });
+    cleanupDiscardDialog->open();
+}
+
+void TabGame::emptyLocalManaPools()
+{
+    static const QStringList manaCounters = {"w", "u", "b", "r", "g", "x"};
+    for (PlayerLogic *player : game->getPlayerManager()->getPlayers()) {
+        if (!player->getPlayerInfo().isLocal) {
+            continue;
+        }
+        for (CounterState *counter : player->getCounters()) {
+            if (manaCounters.contains(counter->getName()) && counter->getValue() != 0) {
+                Command_SetCounter cmd;
+                cmd.set_counter_id(counter->getId());
+                cmd.set_value(0);
+                game->getGameEventHandler()->sendGameCommand(cmd, player->getPlayerInfo().id);
+            }
+        }
+    }
+}
+
+void TabGame::resetLocalStormCounters()
+{
+    for (PlayerLogic *player : game->getPlayerManager()->getPlayers()) {
+        if (!player->getPlayerInfo().isLocal) {
+            continue;
+        }
+        for (CounterState *counter : player->getCounters()) {
+            if (counter->getName() == "storm" && counter->getValue() != 0) {
+                Command_SetCounter cmd;
+                cmd.set_counter_id(counter->getId());
+                cmd.set_value(0);
+                game->getGameEventHandler()->sendGameCommand(cmd, player->getPlayerInfo().id);
             }
         }
     }
@@ -1270,9 +1404,9 @@ void TabGame::createMenuItems()
     connect(this, &TabGame::phaseChanged, game->getGameEventHandler(), &GameEventHandler::handleActivePhaseChanged);
     aNextPhaseAction = new QAction(this);
     connect(aNextPhaseAction, &QAction::triggered, this, &TabGame::actNextPhaseAction);
-    connect(this, &TabGame::turnAdvanced, game->getGameEventHandler(), &GameEventHandler::handleNextTurn);
+    connect(this, &TabGame::turnAdvanced, this, &TabGame::requestNextTurn);
     aNextTurn = new QAction(this);
-    connect(aNextTurn, &QAction::triggered, game->getGameEventHandler(), &GameEventHandler::handleNextTurn);
+    connect(aNextTurn, &QAction::triggered, this, &TabGame::requestNextTurn);
     aReverseTurn = new QAction(this);
     connect(aReverseTurn, &QAction::triggered, game->getGameEventHandler(), &GameEventHandler::handleReverseTurn);
     aTurnOrder = new QAction(this);
@@ -1493,8 +1627,7 @@ void TabGame::createPlayAreaWidget(bool bReplay)
     if (!bReplay) {
         connect(phasesToolbar, &PhasesToolbar::setActivePhaseRequested, game->getGameEventHandler(),
                 &GameEventHandler::handleActivePhaseChanged);
-        connect(phasesToolbar, &PhasesToolbar::nextTurnRequested, game->getGameEventHandler(),
-                &GameEventHandler::handleNextTurn);
+        connect(phasesToolbar, &PhasesToolbar::nextTurnRequested, this, &TabGame::requestNextTurn);
         connect(phasesToolbar, &PhasesToolbar::untapAllRequested, game->getGameEventHandler(),
                 &GameEventHandler::handleUntapAll);
         connect(phasesToolbar, &PhasesToolbar::drawCardRequested, game->getGameEventHandler(),

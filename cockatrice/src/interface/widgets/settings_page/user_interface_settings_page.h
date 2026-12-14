@@ -32,6 +32,11 @@ private:
     QCheckBox autoUntapCheckBox;
     QCheckBox autoDrawCheckBox;
     QCheckBox skipFirstDrawCheckBox;
+    QCheckBox cleanupDiscardCheckBox;
+    QLabel maxHandSizeLabel;
+    QSpinBox maxHandSizeBox;
+    QCheckBox emptyManaPoolsCheckBox;
+    QCheckBox resetStormCheckBox;
     QCheckBox doNotDeleteArrowsInSubPhasesCheckBox;
     QCheckBox closeEmptyCardViewCheckBox;
     QCheckBox focusCardViewSearchBarCheckBox;

@@ -64,6 +64,24 @@ UserInterfaceSettingsPage::UserInterfaceSettingsPage()
     connect(&skipFirstDrawCheckBox, &QCheckBox::QT_STATE_CHANGED, &SettingsCache::instance().userInterface(),
             &InterfaceSettings::setSkipFirstDrawInTwoPlayer);
 
+    cleanupDiscardCheckBox.setChecked(SettingsCache::instance().userInterface().getCleanupDiscardPrompt());
+    connect(&cleanupDiscardCheckBox, &QCheckBox::QT_STATE_CHANGED, &SettingsCache::instance().userInterface(),
+            &InterfaceSettings::setCleanupDiscardPrompt);
+
+    maxHandSizeBox.setRange(0, 99);
+    maxHandSizeBox.setValue(SettingsCache::instance().userInterface().getMaxHandSize());
+    connect(&maxHandSizeBox, qOverload<int>(&QSpinBox::valueChanged), &SettingsCache::instance().userInterface(),
+            &InterfaceSettings::setMaxHandSize);
+    maxHandSizeLabel.setBuddy(&maxHandSizeBox);
+
+    emptyManaPoolsCheckBox.setChecked(SettingsCache::instance().userInterface().getEmptyManaPoolsBetweenSteps());
+    connect(&emptyManaPoolsCheckBox, &QCheckBox::QT_STATE_CHANGED, &SettingsCache::instance().userInterface(),
+            &InterfaceSettings::setEmptyManaPoolsBetweenSteps);
+
+    resetStormCheckBox.setChecked(SettingsCache::instance().userInterface().getResetStormEachTurn());
+    connect(&resetStormCheckBox, &QCheckBox::QT_STATE_CHANGED, &SettingsCache::instance().userInterface(),
+            &InterfaceSettings::setResetStormEachTurn);
+
     doNotDeleteArrowsInSubPhasesCheckBox.setChecked(
         SettingsCache::instance().userInterface().getDoNotDeleteArrowsInSubPhases());
     connect(&doNotDeleteArrowsInSubPhasesCheckBox, &QCheckBox::QT_STATE_CHANGED,
@@ -114,6 +132,14 @@ UserInterfaceSettingsPage::UserInterfaceSettingsPage()
     generalGrid->addWidget(&autoUntapCheckBox, 11, 0);
     generalGrid->addWidget(&autoDrawCheckBox, 12, 0);
     generalGrid->addWidget(&skipFirstDrawCheckBox, 13, 0);
+    generalGrid->addWidget(&cleanupDiscardCheckBox, 14, 0);
+    auto *maxHandSizeLayout = new QHBoxLayout;
+    maxHandSizeLayout->addWidget(&maxHandSizeLabel);
+    maxHandSizeLayout->addWidget(&maxHandSizeBox);
+    maxHandSizeLayout->addStretch();
+    generalGrid->addLayout(maxHandSizeLayout, 15, 0);
+    generalGrid->addWidget(&emptyManaPoolsCheckBox, 16, 0);
+    generalGrid->addWidget(&resetStormCheckBox, 17, 0);
 
     generalGroupBox = new QGroupBox;
     generalGroupBox->setLayout(generalGrid);
@@ -510,6 +536,10 @@ void UserInterfaceSettingsPage::retranslateUi()
     autoDrawCheckBox.setText(tr("Automatically draw a card in my draw step"));
     skipFirstDrawCheckBox.setText(
         tr("In two-player games, the starting player skips their first draw (games with 3+ players always draw)"));
+    cleanupDiscardCheckBox.setText(tr("Ask me to discard down to my maximum hand size at the end of my turn"));
+    maxHandSizeLabel.setText(tr("Maximum hand size (0 = no maximum):"));
+    emptyManaPoolsCheckBox.setText(tr("Empty my mana pool counters (W/U/B/R/G/X) at the end of each step"));
+    resetStormCheckBox.setText(tr("Reset my storm counter at the start of each turn"));
     doNotDeleteArrowsInSubPhasesCheckBox.setText(tr("Do not delete &arrows inside of subphases"));
     closeEmptyCardViewCheckBox.setText(tr("Close card view window when last card is removed"));
     focusCardViewSearchBarCheckBox.setText(tr("Auto focus search bar when card view window is opened"));

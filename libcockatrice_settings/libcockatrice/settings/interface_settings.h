@@ -35,6 +35,10 @@ public:
     [[nodiscard]] bool getAutoUntapOnTurnStart() const;
     [[nodiscard]] bool getAutoDrawOnTurnStart() const;
     [[nodiscard]] bool getSkipFirstDrawInTwoPlayer() const;
+    [[nodiscard]] bool getCleanupDiscardPrompt() const;
+    [[nodiscard]] int getMaxHandSize() const;
+    [[nodiscard]] bool getEmptyManaPoolsBetweenSteps() const;
+    [[nodiscard]] bool getResetStormEachTurn() const;
     [[nodiscard]] int getStartingHandSize() const override;
     [[nodiscard]] bool getAnnotateTokens() const override;
     [[nodiscard]] bool getShowDragSelectionCount() const override;
@@ -76,6 +80,10 @@ public:
     void setAutoUntapOnTurnStart(bool value);
     void setAutoDrawOnTurnStart(bool value);
     void setSkipFirstDrawInTwoPlayer(bool value);
+    void setCleanupDiscardPrompt(bool value);
+    void setMaxHandSize(int value);
+    void setEmptyManaPoolsBetweenSteps(bool value);
+    void setResetStormEachTurn(bool value);
     void setDoNotDeleteArrowsInSubPhases(bool _doNotDeleteArrowsInSubPhases);
     void setStartingHandSize(int _startingHandSize);
     void setAnnotateTokens(bool _annotateTokens);

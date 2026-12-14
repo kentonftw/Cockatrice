@@ -121,6 +121,26 @@ bool InterfaceSettings::getSkipFirstDrawInTwoPlayer() const
     return getValue("skipFirstDrawInTwoPlayer", QString(), QString(), true).toBool();
 }
 
+bool InterfaceSettings::getCleanupDiscardPrompt() const
+{
+    return getValue("cleanupDiscardPrompt", QString(), QString(), true).toBool();
+}
+
+int InterfaceSettings::getMaxHandSize() const
+{
+    return getValue("maxHandSize", QString(), QString(), 7).toInt();
+}
+
+bool InterfaceSettings::getEmptyManaPoolsBetweenSteps() const
+{
+    return getValue("emptyManaPoolsBetweenSteps", QString(), QString(), true).toBool();
+}
+
+bool InterfaceSettings::getResetStormEachTurn() const
+{
+    return getValue("resetStormEachTurn", QString(), QString(), true).toBool();
+}
+
 bool InterfaceSettings::getDoNotDeleteArrowsInSubPhases() const
 {
     return getValue("doNotDeleteArrowsInSubPhases", QString(), QString(), true).toBool();
@@ -336,6 +356,26 @@ void InterfaceSettings::setAutoDrawOnTurnStart(bool value)
 void InterfaceSettings::setSkipFirstDrawInTwoPlayer(bool value)
 {
     setValue(value, "skipFirstDrawInTwoPlayer");
+}
+
+void InterfaceSettings::setCleanupDiscardPrompt(bool value)
+{
+    setValue(value, "cleanupDiscardPrompt");
+}
+
+void InterfaceSettings::setMaxHandSize(int value)
+{
+    setValue(value, "maxHandSize");
+}
+
+void InterfaceSettings::setEmptyManaPoolsBetweenSteps(bool value)
+{
+    setValue(value, "emptyManaPoolsBetweenSteps");
+}
+
+void InterfaceSettings::setResetStormEachTurn(bool value)
+{
+    setValue(value, "resetStormEachTurn");
 }
 
 void InterfaceSettings::setDoNotDeleteArrowsInSubPhases(bool _doNotDeleteArrowsInSubPhases)
