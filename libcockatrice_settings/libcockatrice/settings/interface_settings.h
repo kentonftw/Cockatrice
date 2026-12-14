@@ -32,6 +32,9 @@ public:
     [[nodiscard]] bool getClickPlaysAllSelected() const override;
     [[nodiscard]] bool getPlayToStack() const override;
     [[nodiscard]] bool getDoNotDeleteArrowsInSubPhases() const override;
+    [[nodiscard]] bool getAutoUntapOnTurnStart() const;
+    [[nodiscard]] bool getAutoDrawOnTurnStart() const;
+    [[nodiscard]] bool getSkipFirstDrawInTwoPlayer() const;
     [[nodiscard]] int getStartingHandSize() const override;
     [[nodiscard]] bool getAnnotateTokens() const override;
     [[nodiscard]] bool getShowDragSelectionCount() const override;
@@ -70,6 +73,9 @@ public:
     void setDoubleClickToPlay(bool _doubleClickToPlay);
     void setClickPlaysAllSelected(bool _clickPlaysAllSelected);
     void setPlayToStack(bool _playToStack);
+    void setAutoUntapOnTurnStart(bool value);
+    void setAutoDrawOnTurnStart(bool value);
+    void setSkipFirstDrawInTwoPlayer(bool value);
     void setDoNotDeleteArrowsInSubPhases(bool _doNotDeleteArrowsInSubPhases);
     void setStartingHandSize(int _startingHandSize);
     void setAnnotateTokens(bool _annotateTokens);
