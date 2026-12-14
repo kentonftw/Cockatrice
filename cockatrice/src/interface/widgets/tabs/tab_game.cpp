@@ -203,6 +203,8 @@ void TabGame::connectToGameState()
     connect(game->getGameState(), &GameState::hostChanged, this, &TabGame::updateTurnOrderAction);
     connect(game->getGameState(), &GameState::activePhaseChanged, this, &TabGame::setActivePhase);
     connect(game->getGameState(), &GameState::activePlayerChanged, this, &TabGame::setActivePlayer);
+    connect(game->getGameEventHandler(), &GameEventHandler::turnStarted, this, &TabGame::onTurnStarted);
+    connect(game->getGameEventHandler(), &GameEventHandler::phaseEntered, this, &TabGame::onPhaseEntered);
 }
 
 void TabGame::connectToPlayerManager()
@@ -1017,6 +1019,11 @@ void TabGame::assignZoneIdForPlayer(PlayerLogic *newPlayer, int playerId)
 
 void TabGame::startGame(bool _resuming)
 {
+    // A fresh start counts turns from zero. A resume joined mid-game, so the
+    // first turn cannot be identified; nothing fires until the next live turn.
+    turnsThisGame = _resuming ? -1 : 0;
+    autoStepsArmed = false;
+
     game->getGameState()->setCurrentPhase(-1);
 
     QMapIterator<int, TabbedDeckViewContainer *> i(deckViewContainers);
@@ -1107,6 +1114,69 @@ PlayerLogic *TabGame::setActivePlayer(int id)
 void TabGame::setActivePhase(int phase)
 {
     phasesToolbar->setActivePhase(phase);
+}
+
+void TabGame::onTurnStarted(int activePlayerId)
+{
+    if (activePlayerId < 0) {
+        autoStepsArmed = false;
+        return;
+    }
+    if (turnsThisGame >= 0) {
+        ++turnsThisGame;
+    }
+    autoStepsArmed = true;
+    autoUntapDoneThisTurn = false;
+    autoDrawDoneThisTurn = false;
+}
+
+void TabGame::onPhaseEntered(int phase)
+{
+    // Phase numbers match PhasesToolbar: 0 untap, 1 upkeep, 2 draw, 3 main 1,
+    // 4-8 combat, 9 main 2, 10 cleanup.
+    constexpr int UntapPhase = 0;
+    constexpr int DrawPhase = 2;
+    constexpr int CleanupPhase = 10;
+
+    if (!autoStepsArmed || phase < UntapPhase || phase > CleanupPhase) {
+        return;
+    }
+    if (!game->getGameMetaInfo()->started()) {
+        return;
+    }
+
+    const int activePlayerId = game->getGameState()->getActivePlayer();
+    PlayerLogic *activePlayer = game->getPlayerManager()->getPlayer(activePlayerId);
+    if (!activePlayer || !activePlayer->getPlayerInfo().isLocal) {
+        return;
+    }
+
+    auto &settings = SettingsCache::instance().userInterface();
+    GameEventHandler *handler = game->getGameEventHandler();
+
+    // Untap as soon as the turn is under way, whichever step it lands on.
+    if (!autoUntapDoneThisTurn) {
+        autoUntapDoneThisTurn = true;
+        if (settings.getAutoUntapOnTurnStart()) {
+            handler->handleUntapAll();
+        }
+    }
+
+    // Draw on reaching the draw step, or on skipping past it to a later step.
+    if (phase >= DrawPhase && !autoDrawDoneThisTurn) {
+        autoDrawDoneThisTurn = true;
+        if (settings.getAutoDrawOnTurnStart()) {
+            // Rule 103.8a: in a two-player game the starting player skips the
+            // draw of their first turn. With three or more players (e.g. a
+            // Commander pod) everyone draws, the starting player included.
+            const bool isFirstTurnOfGame = turnsThisGame == 1;
+            const bool twoPlayerGame = game->getPlayerManager()->getPlayers().size() == 2;
+            const bool skip = isFirstTurnOfGame && twoPlayerGame && settings.getSkipFirstDrawInTwoPlayer();
+            if (!skip) {
+                handler->handleDrawCard();
+            }
+        }
+    }
 }
 
 void TabGame::newCardAdded(AbstractCardItem *card)

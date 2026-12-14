@@ -106,6 +106,21 @@ bool InterfaceSettings::getPlayToStack() const
     return getValue("playToStack", QString(), QString(), true).toBool();
 }
 
+bool InterfaceSettings::getAutoUntapOnTurnStart() const
+{
+    return getValue("autoUntapOnTurnStart", QString(), QString(), true).toBool();
+}
+
+bool InterfaceSettings::getAutoDrawOnTurnStart() const
+{
+    return getValue("autoDrawOnTurnStart", QString(), QString(), true).toBool();
+}
+
+bool InterfaceSettings::getSkipFirstDrawInTwoPlayer() const
+{
+    return getValue("skipFirstDrawInTwoPlayer", QString(), QString(), true).toBool();
+}
+
 bool InterfaceSettings::getDoNotDeleteArrowsInSubPhases() const
 {
     return getValue("doNotDeleteArrowsInSubPhases", QString(), QString(), true).toBool();
@@ -306,6 +321,21 @@ void InterfaceSettings::setClickPlaysAllSelected(bool _clickPlaysAllSelected)
 void InterfaceSettings::setPlayToStack(bool _playToStack)
 {
     setValue(_playToStack, "playToStack");
+}
+
+void InterfaceSettings::setAutoUntapOnTurnStart(bool value)
+{
+    setValue(value, "autoUntapOnTurnStart");
+}
+
+void InterfaceSettings::setAutoDrawOnTurnStart(bool value)
+{
+    setValue(value, "autoDrawOnTurnStart");
+}
+
+void InterfaceSettings::setSkipFirstDrawInTwoPlayer(bool value)
+{
+    setValue(value, "skipFirstDrawInTwoPlayer");
 }
 
 void InterfaceSettings::setDoNotDeleteArrowsInSubPhases(bool _doNotDeleteArrowsInSubPhases)

@@ -52,6 +52,18 @@ UserInterfaceSettingsPage::UserInterfaceSettingsPage()
     connect(&playToStackCheckBox, &QCheckBox::QT_STATE_CHANGED, &SettingsCache::instance().userInterface(),
             &InterfaceSettings::setPlayToStack);
 
+    autoUntapCheckBox.setChecked(SettingsCache::instance().userInterface().getAutoUntapOnTurnStart());
+    connect(&autoUntapCheckBox, &QCheckBox::QT_STATE_CHANGED, &SettingsCache::instance().userInterface(),
+            &InterfaceSettings::setAutoUntapOnTurnStart);
+
+    autoDrawCheckBox.setChecked(SettingsCache::instance().userInterface().getAutoDrawOnTurnStart());
+    connect(&autoDrawCheckBox, &QCheckBox::QT_STATE_CHANGED, &SettingsCache::instance().userInterface(),
+            &InterfaceSettings::setAutoDrawOnTurnStart);
+
+    skipFirstDrawCheckBox.setChecked(SettingsCache::instance().userInterface().getSkipFirstDrawInTwoPlayer());
+    connect(&skipFirstDrawCheckBox, &QCheckBox::QT_STATE_CHANGED, &SettingsCache::instance().userInterface(),
+            &InterfaceSettings::setSkipFirstDrawInTwoPlayer);
+
     doNotDeleteArrowsInSubPhasesCheckBox.setChecked(
         SettingsCache::instance().userInterface().getDoNotDeleteArrowsInSubPhases());
     connect(&doNotDeleteArrowsInSubPhasesCheckBox, &QCheckBox::QT_STATE_CHANGED,
@@ -99,6 +111,9 @@ UserInterfaceSettingsPage::UserInterfaceSettingsPage()
     generalGrid->addWidget(&showTotalSelectionCountCheckBox, 8, 0);
     generalGrid->addWidget(&useTearOffMenusCheckBox, 9, 0);
     generalGrid->addWidget(&keepGameChatFocusCheckBox, 10, 0);
+    generalGrid->addWidget(&autoUntapCheckBox, 11, 0);
+    generalGrid->addWidget(&autoDrawCheckBox, 12, 0);
+    generalGrid->addWidget(&skipFirstDrawCheckBox, 13, 0);
 
     generalGroupBox = new QGroupBox;
     generalGroupBox->setLayout(generalGrid);
@@ -491,6 +506,10 @@ void UserInterfaceSettingsPage::retranslateUi()
     doubleClickToPlayCheckBox.setText(tr("&Double-click cards to play them (instead of single-click)"));
     clickPlaysAllSelectedCheckBox.setText(tr("&Clicking plays all selected cards (instead of just the clicked card)"));
     playToStackCheckBox.setText(tr("&Play all nonlands onto the stack (not the battlefield) by default"));
+    autoUntapCheckBox.setText(tr("Automatically untap all my permanents at the start of my turn"));
+    autoDrawCheckBox.setText(tr("Automatically draw a card in my draw step"));
+    skipFirstDrawCheckBox.setText(
+        tr("In two-player games, the starting player skips their first draw (games with 3+ players always draw)"));
     doNotDeleteArrowsInSubPhasesCheckBox.setText(tr("Do not delete &arrows inside of subphases"));
     closeEmptyCardViewCheckBox.setText(tr("Close card view window when last card is removed"));
     focusCardViewSearchBarCheckBox.setText(tr("Auto focus search bar when card view window is opened"));

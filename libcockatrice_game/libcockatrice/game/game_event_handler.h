@@ -462,6 +462,17 @@ signals:
     void logGameClosed();
     void logActivePlayer(PlayerLogic *activePlayer);
     void logActivePhaseChanged(int activePhase);
+    /**
+     * @brief A live Event_SetActivePlayer arrived: a new turn began.
+     *
+     * Unlike GameState::activePlayerChanged, this is not emitted when a game
+     * state snapshot (join, rejoin, game start) sets the active player.
+     */
+    void turnStarted(int activePlayerId);
+    /**
+     * @brief A live Event_SetActivePhase arrived. Not emitted for snapshots.
+     */
+    void phaseEntered(int phase);
     void logConcede(int playerId);
     void logUnconcede(int playerId);
 

@@ -84,6 +84,17 @@ private:
     QLabel *sayLabel;
     LineEditCompleter *sayEdit;
     PhasesToolbar *phasesToolbar;
+
+    // Automatic turn steps (auto untap / auto draw). Only live server events
+    // drive these, never game state snapshots, so joining or rejoining a game
+    // in progress does not untap or draw.
+    //! Turns started since this game began; -1 when we joined mid-game and
+    //! cannot tell which turn is the first.
+    int turnsThisGame = -1;
+    //! True once a live turn start was seen, so per-turn flags are valid.
+    bool autoStepsArmed = false;
+    bool autoUntapDoneThisTurn = false;
+    bool autoDrawDoneThisTurn = false;
     GameScene *scene;
     GameView *gameView;
     QMap<int, TabbedDeckViewContainer *> deckViewContainers;
@@ -132,6 +143,8 @@ private:
 
     PlayerLogic *setActivePlayer(int id);
     void setActivePhase(int phase);
+    void onTurnStarted(int activePlayerId);
+    void onPhaseEntered(int phase);
     bool canSetTurnOrder() const;
     void createMenuItems();
     void createReplayMenuItems();

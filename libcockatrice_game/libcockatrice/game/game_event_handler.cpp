@@ -710,6 +710,7 @@ void GameEventHandler::eventSetActivePlayer(const Event_SetActivePlayer &event,
                                             const GameEventContext & /*context*/)
 {
     game->getGameState()->setActivePlayer(event.active_player_id());
+    emit turnStarted(event.active_player_id());
     PlayerLogic *player = game->getPlayerManager()->getPlayer(event.active_player_id());
     if (!player) {
         return;
@@ -727,5 +728,6 @@ void GameEventHandler::eventSetActivePhase(const Event_SetActivePhase &event,
         emit logActivePhaseChanged(phase);
     }
     game->getGameState()->setCurrentPhase(phase);
+    emit phaseEntered(phase);
     emitUserEvent();
 }
